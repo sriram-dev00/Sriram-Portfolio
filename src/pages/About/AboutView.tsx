@@ -8,9 +8,7 @@ const ORBIT_SLUGS = ['team-never-enough', 'ui-and-ux-design', 'burnout', 'graphi
 export const AboutView: React.FC = () => {
   const { activeView, navigate } = usePortfolio();
   const containerRef = useRef<HTMLDivElement | null>(null);
-  const heroBgRef = useRef<HTMLDivElement | null>(null);
   const [activeSection, setActiveSection] = useState(0);
-  const [scrollProgress, setScrollProgress] = useState(0);
 
   const orbitProjects = ORBIT_SLUGS.map((slug) => PROJECTS.find((p) => p.slug === slug)).filter(Boolean);
 
@@ -18,39 +16,24 @@ export const AboutView: React.FC = () => {
     const container = containerRef.current;
     if (!container) return;
 
-    const sections = Array.from(container.querySelectorAll<HTMLElement>('.about-section-wrap'));
-    if (!sections.length) return;
+    const sections = container.querySelectorAll<HTMLElement>('.about-section-wrap');
+    const viewRect = container.getBoundingClientRect();
+    const viewCenter = viewRect.top + viewRect.height * 0.45;
 
-    const scrollTop = container.scrollTop;
-    const viewHeight = container.clientHeight || window.innerHeight;
-    const viewCenter = scrollTop + viewHeight * 0.45;
+    let closestIdx = 0;
+    let minDistance = Infinity;
 
-    // Continuous section progress (0.0 .. sections.length - 1) matching michaelgatt.com scrollbar
-    const anchors = sections.map((sec) => sec.offsetTop + Math.min(sec.offsetHeight * 0.35, viewHeight * 0.4));
-    let continuous = 0;
-    if (viewCenter <= anchors[0]) {
-      continuous = 0;
-    } else if (viewCenter >= anchors[anchors.length - 1]) {
-      continuous = anchors.length - 1;
-    } else {
-      for (let i = 0; i < anchors.length - 1; i++) {
-        if (viewCenter >= anchors[i] && viewCenter <= anchors[i + 1]) {
-          const span = Math.max(1, anchors[i + 1] - anchors[i]);
-          continuous = i + (viewCenter - anchors[i]) / span;
-          break;
-        }
+    sections.forEach((sec, idx) => {
+      const rect = sec.getBoundingClientRect();
+      const secCenter = rect.top + rect.height * 0.4;
+      const dist = Math.abs(secCenter - viewCenter);
+      if (dist < minDistance) {
+        minDistance = dist;
+        closestIdx = idx;
       }
-    }
+    });
 
-    // Subtle hero background parallax fade on scroll
-    if (heroBgRef.current) {
-      const heroRatio = Math.min(1, Math.max(0, scrollTop / Math.max(1, viewHeight)));
-      heroBgRef.current.style.transform = `translate3d(0, ${(heroRatio * 60).toFixed(1)}px, 0) scale(${(1 + heroRatio * 0.06).toFixed(4)})`;
-      heroBgRef.current.style.opacity = `${(1 - heroRatio * 0.65).toFixed(3)}`;
-    }
-
-    setScrollProgress(continuous);
-    setActiveSection(Math.round(continuous));
+    setActiveSection(closestIdx);
   }, []);
 
   useEffect(() => {
@@ -58,39 +41,9 @@ export const AboutView: React.FC = () => {
       if (containerRef.current) {
         containerRef.current.scrollTop = 0;
       }
-      if (heroBgRef.current) {
-        heroBgRef.current.style.transform = 'translate3d(0, 0, 0) scale(1)';
-        heroBgRef.current.style.opacity = '1';
-      }
       window.scrollTo(0, 0);
       setActiveSection(0);
-      setScrollProgress(0);
     }
-  }, [activeView]);
-
-  // Smooth scroll-triggered reveal for each About section
-  useEffect(() => {
-    const container = containerRef.current;
-    if (!container || activeView !== 'about') return;
-
-    const sections = container.querySelectorAll<HTMLElement>('.about-section-wrap');
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add('is-revealed');
-          }
-        });
-      },
-      { root: container, threshold: 0.16 }
-    );
-
-    sections.forEach((sec, idx) => {
-      if (idx === 0) sec.classList.add('is-revealed');
-      observer.observe(sec);
-    });
-
-    return () => observer.disconnect();
   }, [activeView]);
 
   useEffect(() => {
@@ -112,21 +65,14 @@ export const AboutView: React.FC = () => {
     return () => container.removeEventListener('scroll', onScroll);
   }, [activeView, handleScroll]);
 
-  const scrollToSection = useCallback((index: number) => {
+  const scrollToSection = (index: number) => {
     const container = containerRef.current;
     if (!container) return;
     const target = container.querySelector<HTMLElement>(`#about-sec-${index}`);
     if (target) {
       target.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-  }, []);
-
-  const scrubProgress = useCallback((ratio: number) => {
-    const container = containerRef.current;
-    if (!container) return;
-    const maxScroll = Math.max(0, container.scrollHeight - container.clientHeight);
-    container.scrollTo({ top: ratio * maxScroll, behavior: 'auto' });
-  }, []);
+  };
 
   return (
     <div
@@ -141,14 +87,12 @@ export const AboutView: React.FC = () => {
       <div className="about-page">
         <SectionIndicator
           activeSection={activeSection}
-          scrollProgress={scrollProgress}
           onSelectSection={scrollToSection}
-          onScrubProgress={scrubProgress}
         />
 
         {/* Section 0: Fullscreen Hero */}
-        <section className="about-section-wrap about-section-wrap--hero is-revealed" id="about-sec-0">
-          <div ref={heroBgRef} className="about-bg-layer revealed">
+        <section className="about-section-wrap about-section-wrap--hero" id="about-sec-0">
+          <div className="about-bg-layer revealed">
             <img
               className="about-bg-media"
               src={SITE_CONFIG.aboutBg || '/media/about-hero-bg.jpg'}
