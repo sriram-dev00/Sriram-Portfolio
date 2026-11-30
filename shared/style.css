@@ -165,7 +165,7 @@ button:focus-visible {
   inset: 0;
   opacity: 0;
   pointer-events: none;
-  contain: layout style;
+  contain: style;
   will-change: opacity, filter;
   transition: opacity 0.65s cubic-bezier(0.16, 1, 0.3, 1), filter 0.65s cubic-bezier(0.16, 1, 0.3, 1);
   filter: blur(4px);
@@ -176,6 +176,7 @@ button:focus-visible {
   opacity: 1;
   pointer-events: auto;
   filter: none;
+  will-change: auto;
   z-index: 20;
 }
 
@@ -3811,6 +3812,8 @@ body:has(.center-hero-overlay.active) .index-toggle {
   background: #000000;
   padding: 0;
   margin: 0;
+  contain: none !important;
+  will-change: auto !important;
   scrollbar-width: none !important;
   -ms-overflow-style: none !important;
 }

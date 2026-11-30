@@ -2537,28 +2537,8 @@
         return;
       }
 
-      const viewHeight = aboutScrollable ? aboutV.clientHeight : window.innerHeight;
-      const viewCenter = viewHeight * 0.45;
-      const secCenters = Array.from(sections).map((sec) => {
-        const rect = sec.getBoundingClientRect();
-        return rect.top + Math.min(rect.height * 0.38, viewHeight * 0.4);
-      });
-
-      let continuous = 0;
-      if (viewCenter <= secCenters[0]) {
-        continuous = 0;
-      } else if (viewCenter >= secCenters[secCenters.length - 1]) {
-        continuous = sections.length - 1;
-      } else {
-        for (let i = 0; i < secCenters.length - 1; i++) {
-          if (viewCenter >= secCenters[i] && viewCenter <= secCenters[i + 1]) {
-            const span = Math.max(1, secCenters[i + 1] - secCenters[i]);
-            continuous = i + (viewCenter - secCenters[i]) / span;
-            break;
-          }
-        }
-      }
-      updateIndicatorUI(continuous);
+      const ratio = Math.max(0, Math.min(1, scrollTop / maxScroll));
+      updateIndicatorUI(ratio * (sections.length - 1));
     }
 
     // Listen on both aboutV and window so the box always moves regardless of scroll container
