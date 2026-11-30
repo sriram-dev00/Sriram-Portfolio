@@ -154,8 +154,9 @@ export const SpaceView: React.FC = () => {
       } else {
         engine.start();
       }
-    } else if (activeView !== 'index') {
-      // Keep running subtly as receded backdrop in Index view, pause in About/Contact/Project
+    } else if (activeView === 'index') {
+      engine.start();
+    } else {
       engine.stop();
     }
 

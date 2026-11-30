@@ -419,6 +419,7 @@ export const ProjectView: React.FC = () => {
         {isCurrentVideo ? (
           <>
             <CustomVideoPlayer
+              key={currentItemSrc}
               src={currentItemSrc}
               poster={currentItem.poster || currentItem.thumb || project.media?.poster || ''}
               title={currentItem.title || project.title}
