@@ -2575,7 +2575,7 @@
     aboutV.addEventListener('scroll', onAboutScroll, { passive: true });
     window.addEventListener('scroll', onAboutScroll, { passive: true });
 
-    // Drag scrubbing along the vertical indicator line
+    // Drag scrubbing along the vertical indicator line (without setPointerCapture so item clicks still fire)
     const lineWrapper = indicator ? indicator.querySelector('.line-wrapper') : null;
     let didDragIndicator = false;
     if (lineWrapper) {
@@ -2588,7 +2588,8 @@
         const ratio = Math.max(0, Math.min(1, (clientY - usableTop) / usableSpan));
         const aboutScrollable = aboutV.scrollHeight > aboutV.clientHeight + 4;
         if (aboutScrollable) {
-          aboutV.scrollTo({ top: ratio * Math.max(0, aboutV.scrollHeight - aboutV.clientHeight), behavior: 'auto' });
+          aboutV.style.scrollBehavior = 'auto';
+          aboutV.scrollTop = ratio * Math.max(0, aboutV.scrollHeight - aboutV.clientHeight);
         } else {
           window.scrollTo({ top: ratio * Math.max(0, document.documentElement.scrollHeight - window.innerHeight), behavior: 'auto' });
         }
@@ -2599,9 +2600,9 @@
         isDraggingIndicator = true;
         didDragIndicator = false;
         dragStartY = e.clientY;
-        try { lineWrapper.setPointerCapture(e.pointerId); } catch (_) {}
+        if (indicator) indicator.classList.add('is-dragging');
       });
-      lineWrapper.addEventListener('pointermove', (e) => {
+      window.addEventListener('pointermove', (e) => {
         if (!isDraggingIndicator) return;
         if (Math.abs(e.clientY - dragStartY) > 4) {
           didDragIndicator = true;
@@ -2611,11 +2612,15 @@
       const stopIndicatorDrag = (e) => {
         if (!isDraggingIndicator) return;
         isDraggingIndicator = false;
-        try { lineWrapper.releasePointerCapture(e.pointerId); } catch (_) {}
-        if (didDragIndicator) scrubToClientY(e.clientY);
+        if (indicator) indicator.classList.remove('is-dragging');
+        aboutV.style.scrollBehavior = '';
+        if (didDragIndicator) {
+          scrubToClientY(e.clientY);
+          setTimeout(() => { didDragIndicator = false; }, 30);
+        }
       };
-      lineWrapper.addEventListener('pointerup', stopIndicatorDrag);
-      lineWrapper.addEventListener('pointercancel', stopIndicatorDrag);
+      window.addEventListener('pointerup', stopIndicatorDrag);
+      window.addEventListener('pointercancel', stopIndicatorDrag);
     }
 
     // Click on indicator tick items
