@@ -26,6 +26,9 @@ export const IndexView: React.FC = () => {
   useEffect(() => {
     if (activeView !== 'index') {
       setIsVisible(false);
+      setActiveSlug(null);
+      setActiveMedia(null);
+      setSelectedIndex(-1);
       return;
     }
 

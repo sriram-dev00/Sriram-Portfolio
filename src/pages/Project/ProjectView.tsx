@@ -262,20 +262,25 @@ const CustomVideoPlayer: React.FC<CustomVideoPlayerProps> = ({
 };
 
 export const ProjectView: React.FC = () => {
-  const { activeView, activeProjectSlug, navigate } = usePortfolio();
+  const { activeView, previousView, activeProjectSlug, navigate } = usePortfolio();
   const [isMoreInfoOpen, setIsMoreInfoOpen] = useState(false);
   const [, setPlayingIdx] = useState<number | null>(null);
   const [activeMediaSrc, setActiveMediaSrc] = useState<string | null>(null);
   const [activeItemIdx, setActiveItemIdx] = useState<number | null>(null);
   const [slideDirection, setSlideDirection] = useState<'next' | 'prev' | null>(null);
   const touchStartXRef = useRef<number | null>(null);
+  const viewRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setActiveMediaSrc(null);
     setActiveItemIdx(null);
     setPlayingIdx(null);
     setSlideDirection(null);
-  }, [activeProjectSlug]);
+    setIsMoreInfoOpen(false);
+    if (viewRef.current) {
+      viewRef.current.scrollTop = 0;
+    }
+  }, [activeProjectSlug, activeView]);
 
   if (activeView !== 'project' || !activeProjectSlug) {
     return null;
@@ -299,10 +304,9 @@ export const ProjectView: React.FC = () => {
   const currentItem = allProjectItems[boundedIdx] || { title: project.title, src: mediaSrc };
 
   const currentItemSrc = activeMediaSrc || currentItem?.src || currentItem?.url || defaultMediaSrc;
+  const isVideoFile = Boolean(currentItemSrc && /\.(mp4|webm|mov)(\?.*)?$/i.test(currentItemSrc));
   const isCurrentVideo = Boolean(
-    (currentItem && currentItem.type === 'play') ||
-    (currentItemSrc && (currentItemSrc.endsWith('.mp4') || currentItemSrc.endsWith('.webm'))) ||
-    (!allProjectItems.length && isProjectVideo)
+    isVideoFile || (!allProjectItems.length && isProjectVideo)
   );
 
   const prevIdx = allProjectItems.length > 0 ? (boundedIdx - 1 + allProjectItems.length) % allProjectItems.length : 0;
@@ -368,12 +372,13 @@ export const ProjectView: React.FC = () => {
 
   return (
     <div
+      ref={viewRef}
       className={`view ${activeView === 'project' ? 'active' : ''}`}
       data-view="project"
       style={{ overflowY: 'auto' }}
     >
       <div className="project-page">
-        <button className="back-link" onClick={() => navigate('space')}>
+        <button className="back-link" onClick={() => navigate(previousView === 'index' ? 'index' : 'space')}>
           <span className="back-arrow">← BACK</span>
           <span className="back-sub">TO ALL PROJECTS</span>
         </button>
@@ -548,19 +553,27 @@ export const ProjectView: React.FC = () => {
             </div>
 
             <div className="proj-thumb-strip">
-              {allProjectItems.map((it, idx) => (
-                <div
-                  key={idx}
-                  className={`proj-thumb-card ${idx === boundedIdx ? 'active' : ''}`}
-                  title={it.title}
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    goToItem(idx, idx > boundedIdx ? 'next' : 'prev');
-                  }}
-                >
-                  <img src={it.thumb || it.src || it.url} alt={it.title} loading="lazy" />
-                </div>
-              ))}
+              {allProjectItems.map((it, idx) => {
+                const thumbSrc = it.thumb || it.src || it.url || '';
+                const isThumbVid = /\.(mp4|webm|mov)(\?.*)?$/i.test(thumbSrc);
+                return (
+                  <div
+                    key={idx}
+                    className={`proj-thumb-card ${idx === boundedIdx ? 'active' : ''}`}
+                    title={it.title}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      goToItem(idx, idx > boundedIdx ? 'next' : 'prev');
+                    }}
+                  >
+                    {isThumbVid ? (
+                      <video src={thumbSrc} muted playsInline preload="metadata" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                    ) : (
+                      <img src={thumbSrc} alt={it.title} loading="lazy" decoding="async" />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </>
         ) : (

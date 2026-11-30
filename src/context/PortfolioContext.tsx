@@ -5,6 +5,7 @@ import { PROJECTS } from '../data/portfolioData';
 
 interface PortfolioContextValue {
   activeView: ViewName;
+  previousView: ViewName;
   activeProjectSlug: string | null;
   activeHoveredProject: Project | null;
   setActiveHoveredProject: (proj: Project | null) => void;
@@ -37,6 +38,7 @@ function parseHash(hash: string): { view: ViewName; slug: string | null } {
 export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const initial = typeof window !== 'undefined' ? parseHash(window.location.hash) : { view: 'space' as ViewName, slug: null };
   const [activeView, setActiveView] = useState<ViewName>(initial.view);
+  const [previousView, setPreviousView] = useState<ViewName>('space');
   const [activeProjectSlug, setActiveProjectSlug] = useState<string | null>(initial.slug);
   const [activeHoveredProject, setActiveHoveredProject] = useState<Project | null>(null);
 
@@ -53,7 +55,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const navigate = useCallback((view: ViewName, slug?: string) => {
     setActiveHoveredProject(null);
-    setActiveView(view);
+    setActiveView((prev) => {
+      if (prev !== view) setPreviousView(prev);
+      return view;
+    });
     setActiveProjectSlug(slug || null);
     const newHash = view === 'space' ? '#' : (slug ? `#${view}/${slug}` : `#${view}`);
     if (window.location.hash !== newHash && !(view === 'space' && (window.location.hash === '' || window.location.hash === '#'))) {
@@ -65,7 +70,10 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
     const handleHashChange = () => {
       const { view, slug } = parseHash(window.location.hash);
       setActiveHoveredProject(null);
-      setActiveView(view);
+      setActiveView((prev) => {
+        if (prev !== view) setPreviousView(prev);
+        return view;
+      });
       setActiveProjectSlug(slug);
     };
 
@@ -97,6 +105,7 @@ export const PortfolioProvider: React.FC<{ children: React.ReactNode }> = ({ chi
 
   const value: PortfolioContextValue = {
     activeView,
+    previousView,
     activeProjectSlug,
     activeHoveredProject,
     setActiveHoveredProject,

@@ -3,7 +3,7 @@ import { usePortfolio } from '../../context/PortfolioContext';
 import { PROJECTS, SITE_CONFIG } from '../../data/portfolioData';
 import { SectionIndicator } from './SectionIndicator';
 
-const ORBIT_SLUGS = ['team-never-enough', 'ui-and-ux-design', 'burnout', 'graphical-design', 'behind-the-lens', 'reel-2026'];
+const ORBIT_SLUGS = ['team-never-enough', 'ui-and-ux-design', 'promotion-videos', 'graphical-design', 'modern-design-and-typography', 'creative-direction'];
 
 export const AboutView: React.FC = () => {
   const { activeView, navigate } = usePortfolio();
@@ -95,7 +95,7 @@ export const AboutView: React.FC = () => {
           <div className="about-bg-layer revealed">
             <img
               className="about-bg-media"
-              src={SITE_CONFIG.aboutBg || '/media/about-hero-bg.jpg'}
+              src={SITE_CONFIG.aboutBg || './media/about-hero-bg.jpg'}
               alt="Sriram MJ Multidisciplinary Designer"
               decoding="async"
             />
