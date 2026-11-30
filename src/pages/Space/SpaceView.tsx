@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect, useCallback } from 'react';
+import React, { useMemo, useRef, useEffect } from 'react';
 import { usePortfolio } from '../../context/PortfolioContext';
 import { PROJECTS, TILE_LAYOUTS } from '../../data/portfolioData';
 import { Project } from '../../types/portfolio';
@@ -13,14 +13,12 @@ declare global {
         layout: unknown[];
         onHoverTile?: (proj: Project | null) => void;
         onClickTile?: (proj: Project | null) => void;
-        onScrollProgress?: (progress: number) => void;
       }
     ) => {
       start: () => void;
       stop: () => void;
       destroy: () => void;
       triggerEntranceUnfold?: (opts?: { quick?: boolean }) => void;
-      setScrollProgress?: (progress: number) => void;
     };
   }
 }
@@ -30,9 +28,6 @@ export const SpaceView: React.FC = () => {
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const engineRef = useRef<InstanceType<NonNullable<Window['SpaceEngine3D']>> | null>(null);
-  const scrollBarRef = useRef<HTMLDivElement | null>(null);
-  const scrollThumbRef = useRef<HTMLDivElement | null>(null);
-  const isScrubbingRef = useRef(false);
   const prevViewRef = useRef(activeView);
   const hasTriggeredGateUnfoldRef = useRef(false);
 
@@ -99,16 +94,6 @@ export const SpaceView: React.FC = () => {
     return projectsExt;
   }, []);
 
-  const updateScrollThumb = useCallback((progress: number) => {
-    const pct = Math.max(0, Math.min(1, progress));
-    if (scrollThumbRef.current) {
-      scrollThumbRef.current.style.left = `calc(${(pct * 100).toFixed(2)}% - ${(pct * 36).toFixed(2)}px)`;
-    }
-    if (scrollBarRef.current) {
-      scrollBarRef.current.setAttribute('aria-valuenow', String(Math.round(pct * 100)));
-    }
-  }, []);
-
   // Mount WebGL SpaceEngine3D once
   useEffect(() => {
     const stage = stageRef.current;
@@ -117,7 +102,6 @@ export const SpaceView: React.FC = () => {
     const engine = new window.SpaceEngine3D(stage, {
       projects: spaceTiles,
       layout: TILE_LAYOUTS,
-      onScrollProgress: updateScrollThumb,
       onHoverTile: (proj) => {
         if (proj) {
           const slug = proj.targetSlug || proj.slug || '';
@@ -141,7 +125,7 @@ export const SpaceView: React.FC = () => {
       engine.destroy();
       engineRef.current = null;
     };
-  }, [spaceTiles, navigate, setActiveHoveredProject, updateScrollThumb]);
+  }, [spaceTiles, navigate, setActiveHoveredProject]);
 
   // Trigger Michael Gatt 3D space unfold when exiting Sound Gate
   useEffect(() => {
@@ -178,18 +162,6 @@ export const SpaceView: React.FC = () => {
     prevViewRef.current = activeView;
   }, [activeView]);
 
-  const scrubToClientX = useCallback((clientX: number) => {
-    const bar = scrollBarRef.current;
-    if (!bar) return;
-    const rect = bar.getBoundingClientRect();
-    if (!rect.width) return;
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    updateScrollThumb(ratio);
-    if (engineRef.current && typeof engineRef.current.setScrollProgress === 'function') {
-      engineRef.current.setScrollProgress(ratio);
-    }
-  }, [updateScrollThumb]);
-
   const viewClasses = ['view'];
   if (activeView === 'space') viewClasses.push('active');
   else if (activeView === 'index') viewClasses.push('space-receded');
@@ -207,44 +179,6 @@ export const SpaceView: React.FC = () => {
           }
         }}
       />
-
-      <div
-        ref={scrollBarRef}
-        className={`space-scrollbar ${isScrubbingRef.current ? 'is-dragging' : ''}`}
-        id="spaceScrollBar"
-        role="slider"
-        aria-label="3D Space horizontal scroll"
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={50}
-        tabIndex={0}
-        onPointerDown={(e) => {
-          e.stopPropagation();
-          isScrubbingRef.current = true;
-          e.currentTarget.classList.add('is-dragging');
-          scrubToClientX(e.clientX);
-          try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-        }}
-        onPointerMove={(e) => {
-          if (!isScrubbingRef.current) return;
-          e.stopPropagation();
-          scrubToClientX(e.clientX);
-        }}
-        onPointerUp={(e) => {
-          if (!isScrubbingRef.current) return;
-          isScrubbingRef.current = false;
-          e.currentTarget.classList.remove('is-dragging');
-          try { e.currentTarget.releasePointerCapture(e.pointerId); } catch (_) { /* ignore */ }
-        }}
-        onPointerCancel={(e) => {
-          isScrubbingRef.current = false;
-          e.currentTarget.classList.remove('is-dragging');
-        }}
-      >
-        <div className="space-scrollbar-track">
-          <div ref={scrollThumbRef} className="space-scrollbar-thumb" id="spaceScrollThumb" />
-        </div>
-      </div>
     </div>
   );
 };

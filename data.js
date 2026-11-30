@@ -1120,6 +1120,7 @@ window.PROJECTS = [
     "mediaKind": "image",
     "targetSlug": "visual-storytelling"
   },
+
   {
     "slug": "lighting-architecture",
     "slot": 19,
