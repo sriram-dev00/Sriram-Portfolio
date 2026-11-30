@@ -2552,14 +2552,40 @@ video.proj-video-main {
   padding-bottom: 220px;
 }
 
-/* ── Fixed Vertical Section Indicator (matching Michael Gatt reference) ── */
+/* ── Fixed Vertical Custom Scrollbar (Michael Gatt reference) ── */
 .o-about-section-indicator {
   position: fixed;
   top: 50%;
-  right: clamp(24px, 3.2vw, 48px);
+  right: clamp(24px, 2.8vw, 38px);
   transform: translateY(-50%);
   z-index: 60;
   pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  user-select: none;
+  touch-action: none;
+  outline: none;
+}
+
+.o-about-section-indicator:focus-visible .current-section-indicator {
+  border-color: rgba(255, 255, 255, 0.9);
+}
+
+.o-about-section-indicator .scrollbar-cap {
+  width: 22px;
+  height: 8px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: transparent;
+  cursor: pointer;
+  transition: border-color 0.25s ease;
+  box-sizing: border-box;
+}
+
+.o-about-section-indicator .scrollbar-cap:hover {
+  border-color: rgba(255, 255, 255, 0.78);
 }
 
 .o-about-section-indicator .line-wrapper {
@@ -2567,6 +2593,7 @@ video.proj-video-main {
   display: flex;
   flex-direction: column;
   align-items: center;
+  cursor: pointer;
 }
 
 /* Continuous vertical axis line */
@@ -2578,13 +2605,13 @@ video.proj-video-main {
   transform: translateX(-50%);
   width: 1px;
   height: 100%;
-  background-color: rgba(255, 255, 255, 0.2);
+  background-color: rgba(150, 150, 150, 0.25);
 }
 
 .o-about-section-indicator-item {
   position: relative;
-  width: 24px;
-  height: 64px;
+  width: 22px;
+  height: 60px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2640,27 +2667,34 @@ video.proj-video-main {
   color: #ffffff;
 }
 
-/* Active Section Box Indicator */
+/* Active Draggable Scrollbar Thumb */
 .current-section-indicator {
   position: absolute;
   top: 0;
   left: 50%;
-  width: 24px;
-  height: 64px;
-  margin-left: -12px;
+  width: 22px;
+  height: 60px;
+  margin-left: -11px;
   border: 1px solid rgba(255, 255, 255, 0.65);
+  background: transparent;
   pointer-events: none;
   box-sizing: border-box;
-  will-change: transform;
-  transition: border-color 0.3s ease, box-shadow 0.3s ease;
-  box-shadow: 0 0 16px rgba(255, 255, 255, 0.08);
+  will-change: transform, height;
+  transition: border-color 0.3s ease;
   z-index: 3;
+}
+
+.o-about-section-indicator:hover .line-wrapper {
+  cursor: grab;
+}
+
+.o-about-section-indicator.is-dragging .line-wrapper {
+  cursor: grabbing;
 }
 
 .o-about-section-indicator:hover .current-section-indicator,
 .o-about-section-indicator.is-dragging .current-section-indicator {
   border-color: rgba(255, 255, 255, 0.95);
-  box-shadow: 0 0 22px rgba(255, 255, 255, 0.16);
 }
 
 /* ── Section Structure ── */
@@ -3171,7 +3205,27 @@ video.proj-video-main {
 
 @media (max-width: 640px) {
   .o-about-section-indicator {
-    display: none;
+    right: 10px;
+    gap: 5px;
+  }
+
+  .o-about-section-indicator .scrollbar-cap {
+    width: 16px;
+    height: 7px;
+  }
+
+  .o-about-section-indicator-item {
+    width: 16px;
+    height: 44px;
+  }
+
+  .o-about-section-indicator-item .item-indicator {
+    width: 6px;
+  }
+
+  .current-section-indicator {
+    width: 16px;
+    margin-left: -8px;
   }
 
   .about-section-wrap {

@@ -2297,7 +2297,12 @@
     }
   }
 
+  let aboutScrollAbort = null;
+
   function setupAboutView() {
+    if (aboutScrollAbort) aboutScrollAbort.abort();
+    aboutScrollAbort = new AbortController();
+    const { signal } = aboutScrollAbort;
     const aboutV = makeView('about');
 
     // Build Zapf-Humanist Headline
@@ -2376,12 +2381,13 @@
 
     aboutV.innerHTML = `
       <div class="about-page">
-        <!-- Vertical Right-Side Section Indicator matching o-about-section-indicator -->
-        <div class="o-about-section-indicator" aria-label="Page Sections Navigation">
+        <!-- Fixed Right-Side Custom Scrollbar for all About sections -->
+        <div class="o-about-section-indicator" role="scrollbar" aria-label="About page scrollbar" aria-controls="about" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" tabindex="0">
+          <button type="button" class="scrollbar-cap scrollbar-cap--top" aria-label="Scroll to top" title="Top"></button>
           <div class="line-wrapper">
             <div class="o-about-section-indicator-item is-active" data-sec-idx="0" role="button" tabindex="0">
               <span class="item-indicator"></span>
-              <span class="item-title"></span>
+              <span class="item-title">MEANING IN EVERY DETAIL</span>
             </div>
             <div class="o-about-section-indicator-item" data-sec-idx="1" role="button" tabindex="0">
               <span class="item-indicator"></span>
@@ -2399,8 +2405,9 @@
               <span class="item-indicator"></span>
               <span class="item-title">OUTREACH & CONNECT</span>
             </div>
-            <div class="current-section-indicator"></div>
+            <div class="current-section-indicator" aria-hidden="true"></div>
           </div>
+          <button type="button" class="scrollbar-cap scrollbar-cap--bottom" aria-label="Scroll to bottom" title="Bottom"></button>
         </div>
 
         <!-- Section 0: Fullscreen Hero -->
@@ -2502,13 +2509,43 @@
     // Interaction & Scroll Sync with o-about-section-indicator
     const sections = aboutV.querySelectorAll('.about-section-wrap');
     const indicator = aboutV.querySelector('.o-about-section-indicator');
+    const lineWrapper = indicator ? indicator.querySelector('.line-wrapper') : null;
     const indicatorItems = indicator ? indicator.querySelectorAll('.o-about-section-indicator-item') : [];
     const currentIndicatorBox = indicator ? indicator.querySelector('.current-section-indicator') : null;
+    const topCapBtn = indicator ? indicator.querySelector('.scrollbar-cap--top') : null;
+    const bottomCapBtn = indicator ? indicator.querySelector('.scrollbar-cap--bottom') : null;
+
+    function getScrollMetrics() {
+      const aboutScrollable = aboutV.scrollHeight > aboutV.clientHeight + 4;
+      const clientH = aboutScrollable ? aboutV.clientHeight : window.innerHeight;
+      const scrollH = aboutScrollable ? aboutV.scrollHeight : document.documentElement.scrollHeight;
+      const scrollTop = aboutScrollable ? aboutV.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
+      const maxScroll = Math.max(1, scrollH - clientH);
+      return { aboutScrollable, clientH, scrollH, scrollTop, maxScroll };
+    }
+
+    function scrollToRatio(ratio, behavior = 'auto') {
+      const { aboutScrollable, maxScroll } = getScrollMetrics();
+      const clampedRatio = Math.max(0, Math.min(1, ratio));
+      const targetTop = clampedRatio * maxScroll;
+      if (aboutScrollable) {
+        if (behavior === 'auto') {
+          aboutV.style.scrollBehavior = 'auto';
+          aboutV.scrollTop = targetTop;
+        } else {
+          aboutV.style.scrollBehavior = '';
+          aboutV.scrollTo({ top: targetTop, behavior });
+        }
+      } else {
+        window.scrollTo({ top: targetTop, behavior });
+      }
+    }
 
     let activeIdx = 0;
-    function updateIndicatorUI(continuousProgress) {
-      const clamped = Math.max(0, Math.min(sections.length - 1, continuousProgress));
-      const nearestIdx = Math.round(clamped);
+    function updateIndicatorUI(ratio) {
+      const clampedRatio = Math.max(0, Math.min(1, ratio));
+      const continuous = clampedRatio * Math.max(1, sections.length - 1);
+      const nearestIdx = Math.round(continuous);
       if (nearestIdx !== activeIdx) {
         activeIdx = nearestIdx;
         indicatorItems.forEach((item, i) => {
@@ -2516,29 +2553,30 @@
         });
       }
       if (currentIndicatorBox) {
-        currentIndicatorBox.style.transform = `translate3d(0, ${(clamped * 64).toFixed(2)}px, 0)`;
+        const { clientH, scrollH } = getScrollMetrics();
+        const trackH = lineWrapper ? lineWrapper.clientHeight : 300;
+        const thumbH = Math.max(36, Math.min(72, Math.round((clientH / Math.max(1, scrollH)) * trackH)));
+        const maxTravel = Math.max(0, trackH - thumbH);
+        currentIndicatorBox.style.height = `${thumbH}px`;
+        currentIndicatorBox.style.transform = `translate3d(0, ${(clampedRatio * maxTravel).toFixed(2)}px, 0)`;
+      }
+      if (indicator) {
+        indicator.setAttribute('aria-valuenow', String(Math.round(clampedRatio * 100)));
       }
     }
 
     function syncIndicatorFromScroll() {
       if (activeView !== 'about' || !sections.length) return;
-      const aboutScrollable = aboutV.scrollHeight > aboutV.clientHeight + 4;
-      const scrollTop = aboutScrollable ? aboutV.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
-      const maxScroll = aboutScrollable
-        ? Math.max(1, aboutV.scrollHeight - aboutV.clientHeight)
-        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-
+      const { scrollTop, maxScroll } = getScrollMetrics();
       if (scrollTop <= 2) {
         updateIndicatorUI(0);
         return;
       }
       if (scrollTop >= maxScroll - 2) {
-        updateIndicatorUI(sections.length - 1);
+        updateIndicatorUI(1);
         return;
       }
-
-      const ratio = Math.max(0, Math.min(1, scrollTop / maxScroll));
-      updateIndicatorUI(ratio * (sections.length - 1));
+      updateIndicatorUI(scrollTop / maxScroll);
     }
 
     // Listen on both aboutV and window so the box always moves regardless of scroll container
@@ -2552,28 +2590,61 @@
         scrollTicking = true;
       }
     };
-    aboutV.addEventListener('scroll', onAboutScroll, { passive: true });
-    window.addEventListener('scroll', onAboutScroll, { passive: true });
+    aboutV.addEventListener('scroll', onAboutScroll, { passive: true, signal });
+    window.addEventListener('scroll', onAboutScroll, { passive: true, signal });
+    window.addEventListener('resize', () => {
+      if (activeView === 'about') requestAnimationFrame(syncIndicatorFromScroll);
+    }, { passive: true, signal });
 
-    // Drag scrubbing along the vertical indicator line (without setPointerCapture so item clicks still fire)
-    const lineWrapper = indicator ? indicator.querySelector('.line-wrapper') : null;
+    // Top & bottom endpoint markers
+    if (topCapBtn) {
+      topCapBtn.addEventListener('click', () => scrollToRatio(0, 'smooth'));
+    }
+    if (bottomCapBtn) {
+      bottomCapBtn.addEventListener('click', () => scrollToRatio(1, 'smooth'));
+    }
+
+    // Keyboard support on the scrollbar container
+    if (indicator) {
+      indicator.addEventListener('keydown', (e) => {
+        if (e.target !== indicator) return;
+        const { scrollTop, maxScroll, clientH } = getScrollMetrics();
+        const step = Math.max(60, clientH * 0.12);
+        const pageStep = Math.max(160, clientH * 0.85);
+        if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          scrollToRatio((scrollTop + step) / maxScroll, 'smooth');
+        } else if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          scrollToRatio((scrollTop - step) / maxScroll, 'smooth');
+        } else if (e.key === 'PageDown') {
+          e.preventDefault();
+          scrollToRatio((scrollTop + pageStep) / maxScroll, 'smooth');
+        } else if (e.key === 'PageUp') {
+          e.preventDefault();
+          scrollToRatio((scrollTop - pageStep) / maxScroll, 'smooth');
+        } else if (e.key === 'Home') {
+          e.preventDefault();
+          scrollToRatio(0, 'smooth');
+        } else if (e.key === 'End') {
+          e.preventDefault();
+          scrollToRatio(1, 'smooth');
+        }
+      });
+    }
+
+    // Drag scrubbing & track-click along the vertical indicator line
     let didDragIndicator = false;
     if (lineWrapper) {
       let isDraggingIndicator = false;
       let dragStartY = 0;
-      const scrubToClientY = (clientY) => {
+      const scrubToClientY = (clientY, behavior = 'auto') => {
         const rect = lineWrapper.getBoundingClientRect();
-        const usableTop = rect.top + 32;
-        const usableSpan = Math.max(1, rect.height - 64);
-        const ratio = Math.max(0, Math.min(1, (clientY - usableTop) / usableSpan));
-        const aboutScrollable = aboutV.scrollHeight > aboutV.clientHeight + 4;
-        if (aboutScrollable) {
-          aboutV.style.scrollBehavior = 'auto';
-          aboutV.scrollTop = ratio * Math.max(0, aboutV.scrollHeight - aboutV.clientHeight);
-        } else {
-          window.scrollTo({ top: ratio * Math.max(0, document.documentElement.scrollHeight - window.innerHeight), behavior: 'auto' });
-        }
-        updateIndicatorUI(ratio * (sections.length - 1));
+        const thumbH = currentIndicatorBox ? currentIndicatorBox.offsetHeight : 48;
+        const usableSpan = Math.max(1, rect.height - thumbH);
+        const ratio = Math.max(0, Math.min(1, (clientY - rect.top - thumbH / 2) / usableSpan));
+        scrollToRatio(ratio, behavior);
+        updateIndicatorUI(ratio);
       };
 
       lineWrapper.addEventListener('pointerdown', (e) => {
@@ -2586,22 +2657,27 @@
         if (!isDraggingIndicator) return;
         if (Math.abs(e.clientY - dragStartY) > 4) {
           didDragIndicator = true;
-          scrubToClientY(e.clientY);
+          scrubToClientY(e.clientY, 'auto');
         }
-      });
+      }, { signal });
       const stopIndicatorDrag = (e) => {
         if (!isDraggingIndicator) return;
         isDraggingIndicator = false;
         if (indicator) indicator.classList.remove('is-dragging');
         aboutV.style.scrollBehavior = '';
         if (didDragIndicator) {
-          scrubToClientY(e.clientY);
+          scrubToClientY(e.clientY, 'auto');
           setTimeout(() => { didDragIndicator = false; }, 30);
+        } else if (!e.target.closest('.o-about-section-indicator-item')) {
+          scrubToClientY(e.clientY, 'smooth');
         }
       };
-      window.addEventListener('pointerup', stopIndicatorDrag);
-      window.addEventListener('pointercancel', stopIndicatorDrag);
+      window.addEventListener('pointerup', stopIndicatorDrag, { signal });
+      window.addEventListener('pointercancel', stopIndicatorDrag, { signal });
     }
+
+    // Initial thumb sizing & position sync
+    requestAnimationFrame(syncIndicatorFromScroll);
 
     // Click on indicator tick items
     indicatorItems.forEach(item => {
