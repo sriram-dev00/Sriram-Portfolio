@@ -110,27 +110,14 @@ body::-webkit-scrollbar {
 body.scroll-ok {
   overflow-y: auto !important;
   overflow-x: hidden !important;
-  scrollbar-width: thin !important;
-  scrollbar-color: rgba(233, 231, 226, 0.25) transparent !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 body.scroll-ok::-webkit-scrollbar {
-  display: block !important;
-  width: 4px !important;
-  height: 4px !important;
-}
-
-body.scroll-ok::-webkit-scrollbar-track {
-  background: transparent !important;
-}
-
-body.scroll-ok::-webkit-scrollbar-thumb {
-  background: rgba(233, 231, 226, 0.24) !important;
-  border-radius: 999px !important;
-}
-
-body.scroll-ok::-webkit-scrollbar-thumb:hover {
-  background: rgba(233, 231, 226, 0.55) !important;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 a {
@@ -3817,26 +3804,14 @@ body:has(.center-hero-overlay.active) .index-toggle {
   background: #000000;
   padding: 0;
   margin: 0;
-  scrollbar-width: thin !important;
-  scrollbar-color: rgba(233, 231, 226, 0.24) transparent !important;
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
 }
 
 [data-view="about"]::-webkit-scrollbar {
-  display: block !important;
-  width: 4px !important;
-}
-
-[data-view="about"]::-webkit-scrollbar-track {
-  background: transparent !important;
-}
-
-[data-view="about"]::-webkit-scrollbar-thumb {
-  background: rgba(233, 231, 226, 0.24) !important;
-  border-radius: 999px !important;
-}
-
-[data-view="about"]::-webkit-scrollbar-thumb:hover {
-  background: rgba(233, 231, 226, 0.55) !important;
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
 }
 
 /* Sections Structure */

@@ -2506,51 +2506,122 @@
     const currentIndicatorBox = indicator ? indicator.querySelector('.current-section-indicator') : null;
 
     let activeIdx = 0;
-    function setActiveSection(idx) {
-      if (idx === activeIdx && indicatorItems[idx] && indicatorItems[idx].classList.contains('is-active')) return;
-      activeIdx = idx;
-      indicatorItems.forEach((item, i) => {
-        if (i === idx) {
-          item.classList.add('is-active');
-        } else {
-          item.classList.remove('is-active');
-        }
-      });
+    function updateIndicatorUI(continuousProgress) {
+      const clamped = Math.max(0, Math.min(sections.length - 1, continuousProgress));
+      const nearestIdx = Math.round(clamped);
+      if (nearestIdx !== activeIdx) {
+        activeIdx = nearestIdx;
+        indicatorItems.forEach((item, i) => {
+          item.classList.toggle('is-active', i === nearestIdx);
+        });
+      }
       if (currentIndicatorBox) {
-        currentIndicatorBox.style.transform = `translateY(${idx * 64}px)`;
+        currentIndicatorBox.style.transform = `translate3d(0, ${(clamped * 64).toFixed(2)}px, 0)`;
       }
     }
 
-    // Scroll listener on aboutV container
+    function syncIndicatorFromScroll() {
+      if (activeView !== 'about' || !sections.length) return;
+      const aboutScrollable = aboutV.scrollHeight > aboutV.clientHeight + 4;
+      const scrollTop = aboutScrollable ? aboutV.scrollTop : (window.scrollY || document.documentElement.scrollTop || 0);
+      const maxScroll = aboutScrollable
+        ? Math.max(1, aboutV.scrollHeight - aboutV.clientHeight)
+        : Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+
+      if (scrollTop <= 2) {
+        updateIndicatorUI(0);
+        return;
+      }
+      if (scrollTop >= maxScroll - 2) {
+        updateIndicatorUI(sections.length - 1);
+        return;
+      }
+
+      const viewHeight = aboutScrollable ? aboutV.clientHeight : window.innerHeight;
+      const viewCenter = viewHeight * 0.45;
+      const secCenters = Array.from(sections).map((sec) => {
+        const rect = sec.getBoundingClientRect();
+        return rect.top + Math.min(rect.height * 0.38, viewHeight * 0.4);
+      });
+
+      let continuous = 0;
+      if (viewCenter <= secCenters[0]) {
+        continuous = 0;
+      } else if (viewCenter >= secCenters[secCenters.length - 1]) {
+        continuous = sections.length - 1;
+      } else {
+        for (let i = 0; i < secCenters.length - 1; i++) {
+          if (viewCenter >= secCenters[i] && viewCenter <= secCenters[i + 1]) {
+            const span = Math.max(1, secCenters[i + 1] - secCenters[i]);
+            continuous = i + (viewCenter - secCenters[i]) / span;
+            break;
+          }
+        }
+      }
+      updateIndicatorUI(continuous);
+    }
+
+    // Listen on both aboutV and window so the box always moves regardless of scroll container
     let scrollTicking = false;
-    aboutV.addEventListener('scroll', () => {
+    const onAboutScroll = () => {
       if (!scrollTicking) {
         requestAnimationFrame(() => {
-          const viewRect = aboutV.getBoundingClientRect();
-          const viewCenter = viewRect.top + viewRect.height * 0.45;
-          let closestIdx = 0;
-          let minDistance = Infinity;
-
-          sections.forEach((sec, idx) => {
-            const rect = sec.getBoundingClientRect();
-            const secCenter = rect.top + rect.height * 0.4;
-            const dist = Math.abs(secCenter - viewCenter);
-            if (dist < minDistance) {
-              minDistance = dist;
-              closestIdx = idx;
-            }
-          });
-
-          setActiveSection(closestIdx);
+          syncIndicatorFromScroll();
           scrollTicking = false;
         });
         scrollTicking = true;
       }
-    }, { passive: true });
+    };
+    aboutV.addEventListener('scroll', onAboutScroll, { passive: true });
+    window.addEventListener('scroll', onAboutScroll, { passive: true });
+
+    // Drag scrubbing along the vertical indicator line
+    const lineWrapper = indicator ? indicator.querySelector('.line-wrapper') : null;
+    let didDragIndicator = false;
+    if (lineWrapper) {
+      let isDraggingIndicator = false;
+      let dragStartY = 0;
+      const scrubToClientY = (clientY) => {
+        const rect = lineWrapper.getBoundingClientRect();
+        const usableTop = rect.top + 32;
+        const usableSpan = Math.max(1, rect.height - 64);
+        const ratio = Math.max(0, Math.min(1, (clientY - usableTop) / usableSpan));
+        const aboutScrollable = aboutV.scrollHeight > aboutV.clientHeight + 4;
+        if (aboutScrollable) {
+          aboutV.scrollTo({ top: ratio * Math.max(0, aboutV.scrollHeight - aboutV.clientHeight), behavior: 'auto' });
+        } else {
+          window.scrollTo({ top: ratio * Math.max(0, document.documentElement.scrollHeight - window.innerHeight), behavior: 'auto' });
+        }
+        updateIndicatorUI(ratio * (sections.length - 1));
+      };
+
+      lineWrapper.addEventListener('pointerdown', (e) => {
+        isDraggingIndicator = true;
+        didDragIndicator = false;
+        dragStartY = e.clientY;
+        try { lineWrapper.setPointerCapture(e.pointerId); } catch (_) {}
+      });
+      lineWrapper.addEventListener('pointermove', (e) => {
+        if (!isDraggingIndicator) return;
+        if (Math.abs(e.clientY - dragStartY) > 4) {
+          didDragIndicator = true;
+          scrubToClientY(e.clientY);
+        }
+      });
+      const stopIndicatorDrag = (e) => {
+        if (!isDraggingIndicator) return;
+        isDraggingIndicator = false;
+        try { lineWrapper.releasePointerCapture(e.pointerId); } catch (_) {}
+        if (didDragIndicator) scrubToClientY(e.clientY);
+      };
+      lineWrapper.addEventListener('pointerup', stopIndicatorDrag);
+      lineWrapper.addEventListener('pointercancel', stopIndicatorDrag);
+    }
 
     // Click on indicator tick items
     indicatorItems.forEach(item => {
       item.addEventListener('click', () => {
+        if (didDragIndicator) return;
         const idx = parseInt(item.dataset.secIdx, 10);
         const targetSec = sections[idx];
         if (targetSec) {
