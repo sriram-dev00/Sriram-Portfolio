@@ -27,6 +27,17 @@
   --muted: #8a8782;
   --hair: rgba(233, 231, 226, 0.14);
   --accent: #c9a875;
+  --mg-offwhite: #e6e5e5;
+  --mg-10: clamp(8px, 0.5208vw, 20px);
+  --mg-12: clamp(8px, 0.625vw, 20px);
+  --mg-14: clamp(10px, 0.7284vw, 32px);
+  --mg-16: clamp(10px, 0.8325vw, 32px);
+  --mg-18: clamp(10px, 0.9375vw, 40px);
+  --mg-20: clamp(12px, 1.0417vw, 40px);
+  --mg-24: clamp(12px, 1.25vw, 44px);
+  --mg-40: clamp(20px, 2.081vw, 64px);
+  --mg-42: clamp(20px, 2.187vw, 64px);
+  --mg-82: clamp(30px, 4.374vw, 140px);
   --font-zapf: 'Zapf-Humanist-Demi', 'Optima', 'Zapf Humanist', 'Cormorant Garamond', serif;
   --serif: var(--font-zapf);
   --cinzel: var(--font-zapf);
@@ -231,12 +242,12 @@ button:focus-visible {
   top: 0;
   left: 0;
   right: 0;
-  padding-top: var(--header-top-offset, 48px);
+  padding-top: var(--header-top-offset, clamp(20px, 3.75vw, 64px));
   padding-bottom: 20px;
   z-index: 60;
   pointer-events: none;
   background: linear-gradient(to bottom, rgba(0, 0, 0, .92) 0%, rgba(0, 0, 0, .6) 45%, rgba(0, 0, 0, 0) 100%);
-  opacity: 0.84;
+  opacity: 0.85;
   transition: opacity 600ms cubic-bezier(0.45, 0, 0.55, 1);
 }
 
@@ -272,10 +283,11 @@ button:focus-visible {
 
 .brand .name {
   font-family: var(--font-zapf) !important;
-  font-size: clamp(16px, 1.25vw, 20px) !important;
+  font-size: var(--mg-20) !important;
   font-weight: 400 !important;
-  letter-spacing: 0.36em !important;
-  color: rgba(255, 255, 255, 0.92) !important;
+  letter-spacing: 0.35em !important;
+  line-height: 1.25;
+  color: #ffffff !important;
   display: block;
   text-transform: uppercase;
   min-height: 1.5em;
@@ -286,11 +298,12 @@ button:focus-visible {
   display: block;
   margin-top: 4px;
   font-family: var(--font-zapf) !important;
-  font-size: clamp(9px, 0.65vw, 11px) !important;
-  letter-spacing: 0.38em !important;
-  color: rgba(255, 255, 255, 0.48) !important;
+  font-size: var(--mg-12) !important;
+  letter-spacing: 0.35em !important;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.55) !important;
   text-transform: uppercase;
-  font-weight: 300 !important;
+  font-weight: 400 !important;
   opacity: 1 !important;
 }
 
@@ -358,7 +371,7 @@ button:focus-visible {
   gap: 8px;
   background: linear-gradient(to top, rgba(0, 0, 0, .95) 0%, rgba(0, 0, 0, .7) 50%, rgba(0, 0, 0, 0) 100%);
   pointer-events: none;
-  opacity: 0.84;
+  opacity: 1;
   transition: opacity 600ms cubic-bezier(0.45, 0, 0.55, 1);
 }
 
@@ -379,27 +392,28 @@ button:focus-visible {
   display: flex;
   align-items: baseline;
   justify-content: center;
-  gap: 13px;
+  gap: 14px;
   line-height: 1.2;
 }
 
 .footer-nav .lead,
 .footer-nav .joiner {
   font-family: var(--font-zapf) !important;
-  font-size: clamp(9px, 0.62vw, 10.5px) !important;
-  letter-spacing: 0.32em !important;
-  color: rgba(255, 255, 255, 0.5) !important;
+  font-size: var(--mg-14) !important;
+  letter-spacing: 0.35em !important;
+  color: rgba(255, 255, 255, 0.6) !important;
   text-transform: uppercase !important;
-  font-weight: 300 !important;
+  font-weight: 400 !important;
+  line-height: 1.85;
   cursor: default !important;
 }
 
 .footer-nav button {
   position: relative !important;
   display: inline-block !important;
-  font-size: clamp(14px, 1.05vw, 17px) !important;
-  letter-spacing: 0.34em !important;
-  color: #ffffff !important;
+  font-size: var(--mg-24) !important;
+  letter-spacing: 0.35em !important;
+  color: rgba(255, 255, 255, 0.6) !important;
   font-family: var(--font-zapf) !important;
   font-weight: 400 !important;
   text-transform: uppercase !important;
@@ -407,9 +421,9 @@ button:focus-visible {
   background: none !important;
   border: none !important;
   cursor: pointer !important;
-  opacity: 0.84 !important;
-  line-height: 1.2;
-  transition: opacity 0.25s ease !important;
+  opacity: 1 !important;
+  line-height: 1.25;
+  transition: color 500ms ease, opacity 0.25s ease !important;
 }
 
 .footer-nav button::after {
@@ -417,16 +431,16 @@ button:focus-visible {
   position: absolute !important;
   bottom: 0 !important;
   left: 0 !important;
-  width: calc(100% - 0.38em) !important;
+  width: calc(100% - 0.35em) !important;
   height: 1px !important;
-  background-color: #ffffff !important;
+  background-color: var(--mg-offwhite) !important;
   transform: scaleX(0) !important;
   transform-origin: center !important;
   transition: transform 0.35s cubic-bezier(0.25, 1, 0.5, 1) !important;
 }
 
 .footer-nav button:hover {
-  opacity: 1.0 !important;
+  color: rgba(255, 255, 255, 0.8) !important;
 }
 
 .footer-nav button:hover::after {
@@ -434,7 +448,7 @@ button:focus-visible {
 }
 
 .footer-nav button.active {
-  opacity: 1.0 !important;
+  color: var(--mg-offwhite) !important;
 }
 
 .index-toggle {
@@ -551,11 +565,12 @@ button:focus-visible {
 
 .index-toggle .label {
   font-family: var(--font-zapf);
-  font-size: clamp(10px, 0.72vw, 12px);
-  letter-spacing: 0.36em;
+  font-size: var(--mg-14);
+  letter-spacing: 0.35em;
+  line-height: 1.85;
   color: rgba(255, 255, 255, 0.72);
   text-transform: uppercase;
-  font-weight: 300;
+  font-weight: 400;
   display: block;
   opacity: 0.72;
   margin-top: 6px;
@@ -2522,28 +2537,34 @@ video.proj-video-main {
 }
 
 .contact-eyebrow {
-  font-size: 10px;
+  font-family: var(--font-zapf);
+  font-size: var(--mg-14);
+  font-weight: 400;
   letter-spacing: 0.35em;
-  color: var(--muted);
+  line-height: 1.85;
+  color: var(--mg-offwhite);
+  opacity: 0.8;
   text-transform: uppercase;
 }
 
 .contact-main-heading {
-  font-family: var(--serif);
-  font-size: clamp(36px, 5.5vw, 72px);
-  letter-spacing: 0.12em;
+  font-family: var(--font-zapf);
+  font-size: var(--mg-40);
+  letter-spacing: 0.35em;
   font-weight: 400;
-  color: var(--fg);
+  color: #ffffff;
   margin: 0;
   line-height: 1.1;
 }
 
 .contact-desc {
-  font-size: 13.5px;
-  line-height: 1.8;
-  color: var(--muted);
-  max-width: 540px;
-  letter-spacing: 0.02em;
+  font-family: var(--font-zapf);
+  font-size: var(--mg-14);
+  line-height: 1.85;
+  color: var(--mg-offwhite);
+  opacity: 0.8;
+  max-width: 580px;
+  letter-spacing: 0.1em;
   margin: 0;
 }
 
@@ -2579,10 +2600,11 @@ video.proj-video-main {
 }
 
 .contact-pill-link {
-  font-size: 11px;
-  letter-spacing: 0.22em;
+  font-family: var(--font-zapf);
+  font-size: var(--mg-14);
+  letter-spacing: 0.25em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: rgba(255, 255, 255, 0.8);
   padding: 10px 20px;
   border: 1px solid var(--hair);
   border-radius: 30px;
@@ -2880,10 +2902,10 @@ video.proj-video-main {
 }
 
 .zapf-display {
-  font-family: var(--font-zapf, 'Cormorant Garamond', serif);
-  font-size: clamp(34px, 5.2vw, 68px);
-  font-weight: 500;
-  letter-spacing: 0.32em;
+  font-family: var(--font-zapf, 'Zapf-Humanist-Demi', serif);
+  font-size: var(--mg-42);
+  font-weight: 400;
+  letter-spacing: 0.35em;
   text-transform: uppercase;
   color: #ffffff;
   line-height: 1.1;
@@ -2891,13 +2913,13 @@ video.proj-video-main {
 }
 
 .about-connector {
-  font-family: var(--sans);
-  font-size: clamp(10px, 0.95vw, 13px);
+  font-family: var(--font-zapf);
+  font-size: var(--mg-20);
   font-weight: 400;
-  letter-spacing: 0.28em;
+  letter-spacing: 0.35em;
   text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.58);
-  line-height: 1;
+  color: var(--mg-offwhite);
+  line-height: 1.25;
   display: inline-block;
 }
 
@@ -3561,11 +3583,12 @@ body:has(.center-hero-overlay.active) .index-toggle {
 
 .index-list .row .n {
   font-family: var(--font-zapf, 'Zapf-Humanist-Demi', sans-serif);
-  font-size: clamp(10px, 0.72vw, 13px);
+  font-size: var(--mg-12);
   font-weight: 400;
-  letter-spacing: 0.4em;
+  letter-spacing: 0.35em;
+  line-height: 1.25;
   white-space: nowrap !important;
-  color: #484848;
+  color: rgba(255, 255, 255, 0.38);
   margin: 0;
   margin-right: clamp(14px, 1.4vw, 22px);
   flex: 0 0 auto;
@@ -3575,12 +3598,13 @@ body:has(.center-hero-overlay.active) .index-toggle {
 
 .index-list .row .name {
   font-family: var(--font-zapf, 'Zapf-Humanist-Demi', sans-serif);
-  font-size: clamp(16px, 1.75vw, 30px);
+  font-size: var(--mg-24);
   font-weight: 400;
-  letter-spacing: 0.26em;
+  letter-spacing: 0.35em;
+  line-height: 1.25;
   text-transform: uppercase;
   white-space: nowrap;
-  color: rgba(255, 255, 255, 0.4);
+  color: rgba(255, 255, 255, 0.55);
   margin: 0;
   flex: 0 0 auto;
   display: inline-block;
