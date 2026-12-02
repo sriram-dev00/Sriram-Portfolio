@@ -152,6 +152,7 @@
       this.cameraSwoopFactor = this.gatePassed ? 1.0 : 0.0;
       this.isFlyingIn = false;
       this.entranceStartTime = 0;
+      this.depthTransition = null;
 
       // Bound handlers
       this._onResize = this._onResize.bind(this);
@@ -161,6 +162,7 @@
       this._onPointerCancel = this._onPointerCancel.bind(this);
       this._onWheel = this._onWheel.bind(this);
       this._onDblClick = this._onDblClick.bind(this);
+      this._onVisibilityChange = this._onVisibilityChange.bind(this);
       this._loop = this._loop.bind(this);
 
       this.init();
@@ -208,6 +210,7 @@
       window.addEventListener('pointercancel', this._onPointerCancel);
       window.addEventListener('wheel', this._onWheel, { passive: false });
       window.addEventListener('dblclick', this._onDblClick);
+      document.addEventListener('visibilitychange', this._onVisibilityChange);
 
       if (this.gatePassed) {
         this.triggerEntranceUnfold({ quick: true });
@@ -642,6 +645,18 @@
     // 4. ANIMATION & RENDER LOOP
     // ═══════════════════════════════════════════════════════════════════════════
 
+    _onVisibilityChange() {
+      if (document.hidden) {
+        if (this.isRunning) {
+          this._pausedByVisibility = true;
+          this.stop();
+        }
+      } else if (this._pausedByVisibility) {
+        this._pausedByVisibility = false;
+        this.start();
+      }
+    }
+
     start() {
       if (this.isRunning) return;
       this.isRunning = true;
@@ -652,6 +667,67 @@
         this.videoElements.forEach((v) => v.play().catch(() => {}));
       }, 280);
       this.rafId = requestAnimationFrame(this._loop);
+    }
+
+    transitionOut(options = {}) {
+      const targetOpacity = typeof options.targetOpacity === 'number' ? options.targetOpacity : 0.0;
+      const targetZ = typeof options.targetZ === 'number' ? options.targetZ : 380;
+      const duration = typeof options.duration === 'number' ? options.duration : 900;
+      const keepAlive = !!options.keepAlive;
+      const startZ = this.camera ? this.camera.position.z : 0;
+      const startOpacity = this.meshes.length && this.meshes[0].material.uniforms.uOpacity
+        ? this.meshes[0].material.uniforms.uOpacity.value
+        : 0.95;
+
+      this.depthTransition = {
+        mode: 'out',
+        startTime: performance.now(),
+        duration,
+        startZ,
+        targetZ,
+        startOpacity,
+        targetOpacity,
+        keepAlive,
+        onComplete: typeof options.onComplete === 'function' ? options.onComplete : null
+      };
+      this.start();
+    }
+
+    transitionIn(options = {}) {
+      const startZ = typeof options.startZ === 'number' ? options.startZ : 360;
+      const duration = typeof options.duration === 'number' ? options.duration : 950;
+      const startOpacity = typeof options.startOpacity === 'number' ? options.startOpacity : 0.0;
+      const targetOpacity = 0.95;
+
+      this.isUnfolding = false;
+      this.isCameraSwooping = false;
+      if (this.camera) {
+        this.camera.position.z = startZ;
+      }
+      this.meshes.forEach((m) => {
+        if (m.originalPosition) m.position.copy(m.originalPosition);
+        if (m.originalQuaternion) m.quaternion.copy(m.originalQuaternion);
+        m.scale.set(1.0, 1.0, 1.0);
+        m.userData.baseOpacity = targetOpacity;
+        m.userData.targetOpacity = targetOpacity;
+        m.userData.currentOpacity = startOpacity;
+        if (m.material.uniforms.uOpacity) {
+          m.material.uniforms.uOpacity.value = startOpacity;
+        }
+      });
+
+      this.depthTransition = {
+        mode: 'in',
+        startTime: performance.now(),
+        duration,
+        startZ,
+        targetZ: 0,
+        startOpacity,
+        targetOpacity,
+        keepAlive: true,
+        onComplete: typeof options.onComplete === 'function' ? options.onComplete : null
+      };
+      this.start();
     }
 
     triggerEntranceUnfold(options = {}) {
@@ -720,8 +796,39 @@
       this.smoothMouse.x += (this.targetMouse.x - this.smoothMouse.x) * mouseAlpha;
       this.smoothMouse.y += (this.targetMouse.y - this.smoothMouse.y) * mouseAlpha;
 
-      // 2. Camera swoop & push-in on entry (Power4.easeOut matching Michael Gatt)
-      if (this.isCameraSwooping) {
+      // 2. Camera swoop & push-in on entry OR depth transition between views
+      if (this.depthTransition) {
+        const dtCfg = this.depthTransition;
+        const t = Math.min(1.0, (now - dtCfg.startTime) / Math.max(1, dtCfg.duration));
+        // power2.inOut for 3D camera Z-movement
+        const zEase = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+        // power1.inOut for opacity changes
+        const opT = dtCfg.mode === 'out'
+          ? Math.min(1.0, (now - dtCfg.startTime) / 400)
+          : Math.min(1.0, Math.max(0, (now - dtCfg.startTime - 120) / 600));
+        const opEase = -(Math.cos(Math.PI * opT) - 1) / 2;
+
+        this.camera.position.z = dtCfg.startZ + (dtCfg.targetZ - dtCfg.startZ) * zEase;
+        const curOpacity = dtCfg.startOpacity + (dtCfg.targetOpacity - dtCfg.startOpacity) * opEase;
+        this.meshes.forEach((m) => {
+          m.userData.currentOpacity = curOpacity;
+          m.userData.targetOpacity = curOpacity;
+          if (m.material.uniforms.uOpacity) {
+            m.material.uniforms.uOpacity.value = curOpacity;
+          }
+        });
+
+        if (t >= 1.0) {
+          const doneCb = dtCfg.onComplete;
+          const keepAlive = dtCfg.keepAlive;
+          this.camera.position.z = dtCfg.targetZ;
+          this.depthTransition = null;
+          if (!keepAlive) {
+            this.stop();
+          }
+          if (doneCb) doneCb();
+        }
+      } else if (this.isCameraSwooping) {
         const elapsed = Math.min(1.0, (now - this.cameraSwoopStartTime) / this.cameraSwoopDuration);
         const swoopEase = 1 - Math.pow(1 - elapsed, 4); // Power4.easeOut
         this.cameraSwoopFactor = swoopEase;
@@ -779,7 +886,7 @@
       this.camera.rotation.y = this.currentRotY;
       this.camera.position.y = this.currentPosY;
       this.camera.position.x = 0;
-      if (!this.isCameraSwooping) {
+      if (!this.isCameraSwooping && !this.depthTransition) {
         this.camera.position.z = 0;
         this.camera.rotation.x = 0;
       }
@@ -864,6 +971,7 @@
       window.removeEventListener('pointercancel', this._onPointerCancel);
       window.removeEventListener('wheel', this._onWheel);
       window.removeEventListener('dblclick', this._onDblClick);
+      document.removeEventListener('visibilitychange', this._onVisibilityChange);
 
       this.videoElements.forEach((v) => {
         v.pause();

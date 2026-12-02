@@ -2748,11 +2748,117 @@
   }
 
   /* ═══════════════════════════════════════════════════════════════════════════
-     7. ROUTING ENGINE
+     7. ROUTING ENGINE & 3D SPACE TRANSITION COORDINATOR
      ═══════════════════════════════════════════════════════════════════════════ */
+
+  let activeTransitionRaf = null;
+  let activeTransitionToken = 0;
+
+  function power2InOut(t) {
+    return t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+  }
+
+  function power1InOut(t) {
+    return -(Math.cos(Math.PI * t) - 1) / 2;
+  }
+
+  function clearTransitionClasses(el) {
+    if (!el) return;
+    el.classList.remove('view--transitioning', 'view--leaving', 'view--entering');
+    el.style.transform = '';
+    el.style.opacity = '';
+  }
+
+  function runSpaceTransition(fromEl, toEl, onComplete) {
+    activeTransitionToken += 1;
+    const token = activeTransitionToken;
+    if (activeTransitionRaf) {
+      cancelAnimationFrame(activeTransitionRaf);
+      activeTransitionRaf = null;
+    }
+
+    Object.keys(views).forEach(k => {
+      if (views[k] && views[k] !== fromEl && views[k] !== toEl) {
+        clearTransitionClasses(views[k]);
+        views[k].classList.remove('active');
+      }
+    });
+
+    if (!toEl) return;
+    if (!fromEl || fromEl === toEl) {
+      clearTransitionClasses(toEl);
+      toEl.classList.add('active');
+      if (onComplete) onComplete();
+      return;
+    }
+
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const startTime = performance.now();
+    const outFadeMs = reducedMotion ? 140 : 400;
+    const outMoveMs = reducedMotion ? 140 : 900;
+    const overlapDelayMs = reducedMotion ? 40 : 120;
+    const inFadeMs = reducedMotion ? 160 : 600;
+    const inMoveMs = reducedMotion ? 160 : 950;
+    const totalMs = overlapDelayMs + inMoveMs;
+
+    fromEl.classList.add('active', 'view--transitioning', 'view--leaving');
+    toEl.classList.add('active', 'view--transitioning', 'view--entering');
+    toEl.style.opacity = '0';
+    const skipFromTransform = reducedMotion || (fromEl === views.space && !!spaceEngine3DInstance);
+    const skipToTransform = reducedMotion || (toEl === views.space && !!spaceEngine3DInstance);
+    if (!skipToTransform) {
+      toEl.style.transform = 'translate3d(0, 0, 150px) scale(1.035)';
+    }
+
+    function step(now) {
+      if (token !== activeTransitionToken) return;
+      const elapsed = now - startTime;
+
+      // Outgoing: fade out over 400ms (power1.inOut) & recede along Z over 900ms (power2.inOut)
+      const outFadeT = Math.min(1, elapsed / outFadeMs);
+      const outOpacity = 1 - power1InOut(outFadeT);
+      fromEl.style.opacity = outOpacity.toFixed(3);
+      if (!skipFromTransform) {
+        const outMoveT = Math.min(1, elapsed / outMoveMs);
+        const outEase = power2InOut(outMoveT);
+        const outZ = -240 * outEase;
+        const outScale = 1 - 0.06 * outEase;
+        fromEl.style.transform = `translate3d(0, 0, ${outZ.toFixed(2)}px) scale(${outScale.toFixed(4)})`;
+      }
+
+      // Incoming: 120ms overlap, fade in over 600ms (power1.inOut) & approach along Z over 950ms (power2.inOut)
+      const inElapsed = Math.max(0, elapsed - overlapDelayMs);
+      const inFadeT = Math.min(1, inElapsed / inFadeMs);
+      const inOpacity = power1InOut(inFadeT);
+      toEl.style.opacity = inOpacity.toFixed(3);
+      if (!skipToTransform) {
+        const inMoveT = Math.min(1, inElapsed / inMoveMs);
+        const inEase = power2InOut(inMoveT);
+        const inZ = 150 * (1 - inEase);
+        const inScale = 1 + 0.035 * (1 - inEase);
+        toEl.style.transform = `translate3d(0, 0, ${inZ.toFixed(2)}px) scale(${inScale.toFixed(4)})`;
+      }
+
+      if (elapsed < totalMs) {
+        activeTransitionRaf = requestAnimationFrame(step);
+      } else {
+        activeTransitionRaf = null;
+        fromEl.classList.remove('active');
+        clearTransitionClasses(fromEl);
+        clearTransitionClasses(toEl);
+        toEl.classList.add('active');
+        if (onComplete) onComplete();
+      }
+    }
+
+    activeTransitionRaf = requestAnimationFrame(step);
+  }
 
   function go(viewName, arg) {
     hideCenterDesc();
+    const prevViewName = activeView;
+    const hadVisiblePrev = !!(views[prevViewName] && views[prevViewName].classList.contains('active'));
+    const fromEl = (hadVisiblePrev && prevViewName !== viewName) ? views[prevViewName] : null;
     if (activeView !== viewName) {
       previousView = activeView;
     }
@@ -2771,11 +2877,6 @@
     } else {
       document.body.classList.add('scroll-ok');
     }
-
-    // Hide all view containers
-    Object.keys(views).forEach(k => {
-      if (views[k]) views[k].classList.remove('active');
-    });
 
     // Update nav button active states
     document.querySelectorAll('.footer-nav .nav-btn').forEach(btn => {
@@ -2805,9 +2906,10 @@
       const wasExistingSpace = !!views.space;
       if (!views.space) setupSpaceView();
       if (views.space) views.space.classList.remove('space-receded');
-      views.space.classList.add('active');
       if (spaceEngine3DInstance) {
-        if (wasExistingSpace && previousView !== 'space' && typeof spaceEngine3DInstance.triggerEntranceUnfold === 'function') {
+        if (wasExistingSpace && prevViewName !== 'space' && prevViewName !== 'index' && typeof spaceEngine3DInstance.transitionIn === 'function') {
+          spaceEngine3DInstance.transitionIn({ startZ: 360, duration: 950 });
+        } else if (wasExistingSpace && prevViewName !== 'space' && typeof spaceEngine3DInstance.triggerEntranceUnfold === 'function' && prevViewName === 'space') {
           spaceEngine3DInstance.triggerEntranceUnfold({ quick: true });
         } else {
           spaceEngine3DInstance.start();
@@ -2815,40 +2917,51 @@
       } else {
         spaceLoop();
       }
+      runSpaceTransition(fromEl, views.space);
     } else if (viewName === 'index') {
       if (!views.index) setupIndexView();
       if (!views.space) setupSpaceView();
       // Keep 3D space active as a living, receded architectural backdrop
       if (views.space) {
+        clearTransitionClasses(views.space);
         views.space.classList.remove('active');
         views.space.classList.add('space-receded');
       }
-      views.index.classList.add('active');
       if (spaceEngine3DInstance) {
         spaceEngine3DInstance.start();
       } else {
         spaceLoop();
       }
+      const indexFrom = (fromEl && fromEl !== views.space) ? fromEl : null;
+      runSpaceTransition(indexFrom, views.index);
     } else {
       if (spaceEngine3DInstance) {
-        spaceEngine3DInstance.stop();
+        if (prevViewName === 'space' && typeof spaceEngine3DInstance.transitionOut === 'function') {
+          spaceEngine3DInstance.transitionOut({ targetOpacity: 0.0, targetZ: 380, duration: 900, keepAlive: false });
+        } else {
+          spaceEngine3DInstance.stop();
+        }
       }
       if (viewName === 'project') {
         if (views.space) views.space.classList.remove('space-receded');
         setupProjectView(arg);
-        views.project.classList.add('active');
+        views.project.scrollTop = 0;
         window.scrollTo(0, 0);
+        runSpaceTransition(fromEl, views.project);
       } else if (viewName === 'about') {
         if (views.space) views.space.classList.remove('space-receded');
         setupAboutView();
-        views.about.classList.add('active');
         views.about.scrollTop = 0;
         window.scrollTo(0, 0);
+        runSpaceTransition(fromEl, views.about, () => {
+          views.about.dispatchEvent(new Event('scroll'));
+        });
       } else if (viewName === 'contact') {
         if (views.space) views.space.classList.remove('space-receded');
         setupContactView();
-        views.contact.classList.add('active');
+        views.contact.scrollTop = 0;
         window.scrollTo(0, 0);
+        runSpaceTransition(fromEl, views.contact);
       }
     }
   }
