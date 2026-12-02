@@ -297,11 +297,14 @@
     const nameEl = brand.querySelector('.name');
     scrambleText(nameEl, SITE.name || 'Sriram MJ');
 
-    // Index View Toggle (Center + to X)
+    // Index View Toggle (Center + & INDEX VIEW with subtle translucent preview)
+    const previewProj = PROJECTS.find(p => p.thumb) || PROJECTS[0] || {};
+    const previewSrc = previewProj.thumb || (previewProj.media && previewProj.media.src) || SITE.aboutBg || '';
     const indexToggle = document.createElement('div');
     indexToggle.className = 'index-toggle show';
     indexToggle.setAttribute('aria-label', 'Toggle Index View');
     indexToggle.innerHTML = `
+      ${previewSrc ? `<span class="index-toggle-preview" aria-hidden="true"><img src="${previewSrc}" alt="" decoding="async" /></span>` : ''}
       <span class="plus"></span>
       <span class="label">INDEX VIEW</span>
     `;
@@ -322,8 +325,7 @@
         <span class="lead">${SITE.navLead1 || 'THE'}</span>
         <button class="nav-btn ${activeView === 'space' || activeView === 'index' ? 'active' : ''}" data-target="space">${SITE.navWork || 'WORK'}</button>
         <span class="joiner">${SITE.navLead2 || 'AND'}</span>
-        <button class="nav-btn ${activeView === 'about' ? 'active' : ''}" data-target="about">ABOUT</button>
-        <span class="joiner">ME</span>
+        <button class="nav-btn ${activeView === 'about' ? 'active' : ''}" data-target="about">ABOUT ME</button>
       </div>
       <div class="footer-row">
         <span class="joiner">${SITE.navLead3 || 'OR'}</span>
@@ -2890,14 +2892,19 @@
       }
     });
 
-    // Update index toggle button state
+    // Update persistent chrome & index toggle opacity/state (coordinated 400ms out / 600ms in)
+    const brandEl = document.querySelector('.brand');
+    const footerEl = document.querySelector('.footer-nav');
     const indexToggle = document.querySelector('.index-toggle');
+    const isIndexView = viewName === 'index';
+    if (brandEl) brandEl.classList.toggle('chrome-index-dim', isIndexView);
+    if (footerEl) footerEl.classList.toggle('chrome-index-dim', isIndexView);
     if (indexToggle) {
       if (viewName === 'space') {
-        indexToggle.style.display = 'block';
+        indexToggle.classList.remove('is-expanding');
         indexToggle.classList.add('show');
       } else {
-        indexToggle.style.display = 'none';
+        indexToggle.classList.toggle('is-expanding', isIndexView);
         indexToggle.classList.remove('show');
       }
     }
@@ -2907,10 +2914,10 @@
       if (!views.space) setupSpaceView();
       if (views.space) views.space.classList.remove('space-receded');
       if (spaceEngine3DInstance) {
-        if (wasExistingSpace && prevViewName !== 'space' && prevViewName !== 'index' && typeof spaceEngine3DInstance.transitionIn === 'function') {
+        if (wasExistingSpace && prevViewName === 'index' && typeof spaceEngine3DInstance.transitionIn === 'function') {
+          spaceEngine3DInstance.transitionIn({ startZ: 340, startOpacity: 0.16, duration: 950 });
+        } else if (wasExistingSpace && prevViewName !== 'space' && typeof spaceEngine3DInstance.transitionIn === 'function') {
           spaceEngine3DInstance.transitionIn({ startZ: 360, duration: 950 });
-        } else if (wasExistingSpace && prevViewName !== 'space' && typeof spaceEngine3DInstance.triggerEntranceUnfold === 'function' && prevViewName === 'space') {
-          spaceEngine3DInstance.triggerEntranceUnfold({ quick: true });
         } else {
           spaceEngine3DInstance.start();
         }
@@ -2928,7 +2935,11 @@
         views.space.classList.add('space-receded');
       }
       if (spaceEngine3DInstance) {
-        spaceEngine3DInstance.start();
+        if (typeof spaceEngine3DInstance.transitionOut === 'function') {
+          spaceEngine3DInstance.transitionOut({ targetOpacity: 0.16, targetZ: 340, duration: 950, keepAlive: true });
+        } else {
+          spaceEngine3DInstance.start();
+        }
       } else {
         spaceLoop();
       }
