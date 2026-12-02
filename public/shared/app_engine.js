@@ -2796,19 +2796,20 @@
     }
 
     const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const isSpatialTransition = (fromEl === views.space || fromEl === views.index || toEl === views.space || toEl === views.index);
     const startTime = performance.now();
-    const outFadeMs = reducedMotion ? 140 : 400;
-    const outMoveMs = reducedMotion ? 140 : 900;
-    const overlapDelayMs = reducedMotion ? 40 : 120;
-    const inFadeMs = reducedMotion ? 160 : 600;
-    const inMoveMs = reducedMotion ? 160 : 950;
+    const outFadeMs = reducedMotion ? 140 : (isSpatialTransition ? 400 : 320);
+    const outMoveMs = reducedMotion ? 140 : (isSpatialTransition ? 900 : 320);
+    const overlapDelayMs = reducedMotion ? 40 : (isSpatialTransition ? 120 : 80);
+    const inFadeMs = reducedMotion ? 160 : (isSpatialTransition ? 600 : 460);
+    const inMoveMs = reducedMotion ? 160 : (isSpatialTransition ? 950 : 460);
     const totalMs = overlapDelayMs + inMoveMs;
 
     fromEl.classList.add('active', 'view--transitioning', 'view--leaving');
     toEl.classList.add('active', 'view--transitioning', 'view--entering');
     toEl.style.opacity = '0';
-    const skipFromTransform = reducedMotion || (fromEl === views.space && !!spaceEngine3DInstance);
-    const skipToTransform = reducedMotion || (toEl === views.space && !!spaceEngine3DInstance);
+    const skipFromTransform = reducedMotion || !isSpatialTransition || fromEl === views.about || (fromEl === views.space && !!spaceEngine3DInstance);
+    const skipToTransform = reducedMotion || !isSpatialTransition || toEl === views.about || (toEl === views.space && !!spaceEngine3DInstance);
     if (!skipToTransform) {
       toEl.style.transform = 'translate3d(0, 0, 150px) scale(1.035)';
     }
@@ -2963,7 +2964,9 @@
       } else if (viewName === 'about') {
         if (views.space) views.space.classList.remove('space-receded');
         setupAboutView();
+        views.about.style.scrollBehavior = 'auto';
         views.about.scrollTop = 0;
+        views.about.style.scrollBehavior = '';
         window.scrollTo(0, 0);
         runSpaceTransition(fromEl, views.about, () => {
           views.about.dispatchEvent(new Event('scroll'));
