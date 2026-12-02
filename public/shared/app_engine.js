@@ -2788,9 +2788,23 @@
     });
 
     if (!toEl) return;
-    if (!fromEl || fromEl === toEl) {
+    const isAboutContactSwap = (fromEl === views.about && toEl === views.contact) || (fromEl === views.contact && toEl === views.about);
+    if (!fromEl || fromEl === toEl || isAboutContactSwap) {
+      if (isAboutContactSwap && fromEl) {
+        fromEl.style.transition = 'none';
+        toEl.style.transition = 'none';
+      }
+      if (fromEl && fromEl !== toEl) {
+        clearTransitionClasses(fromEl);
+        fromEl.classList.remove('active');
+      }
       clearTransitionClasses(toEl);
       toEl.classList.add('active');
+      if (isAboutContactSwap && fromEl) {
+        void toEl.offsetWidth;
+        fromEl.style.transition = '';
+        toEl.style.transition = '';
+      }
       if (onComplete) onComplete();
       return;
     }
