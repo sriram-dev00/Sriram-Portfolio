@@ -325,7 +325,8 @@
         <span class="lead">${SITE.navLead1 || 'THE'}</span>
         <button class="nav-btn ${activeView === 'space' || activeView === 'index' ? 'active' : ''}" data-target="space">${SITE.navWork || 'WORK'}</button>
         <span class="joiner">${SITE.navLead2 || 'AND'}</span>
-        <button class="nav-btn ${activeView === 'about' ? 'active' : ''}" data-target="about">ABOUT ME</button>
+        <button class="nav-btn ${activeView === 'about' ? 'active' : ''}" data-target="about">ABOUT</button>
+        <span class="joiner">ME</span>
       </div>
       <div class="footer-row">
         <span class="joiner">${SITE.navLead3 || 'OR'}</span>
