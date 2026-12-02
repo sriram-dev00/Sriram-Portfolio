@@ -2892,13 +2892,13 @@
       }
     });
 
-    // Update persistent chrome & index toggle opacity/state (coordinated 400ms out / 600ms in)
+    // Update persistent chrome & index toggle state
     const brandEl = document.querySelector('.brand');
     const footerEl = document.querySelector('.footer-nav');
     const indexToggle = document.querySelector('.index-toggle');
     const isIndexView = viewName === 'index';
-    if (brandEl) brandEl.classList.toggle('chrome-index-dim', isIndexView);
-    if (footerEl) footerEl.classList.toggle('chrome-index-dim', isIndexView);
+    if (brandEl) brandEl.classList.remove('chrome-index-dim');
+    if (footerEl) footerEl.classList.remove('chrome-index-dim');
     if (indexToggle) {
       if (viewName === 'space') {
         indexToggle.classList.remove('is-expanding');
